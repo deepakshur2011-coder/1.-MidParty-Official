@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MidParty-Official v1.0</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎙️ MidParty-Official</h1>
+            <span class="version">v1.0 • 4-Player Voice Chat</span>
+        </header>
+
+        <!-- Home Screen -->
+        <div id="home-screen" class="card">
+            <input type="text" id="username" placeholder="ଆପଣଙ୍କ ନାମ ଲେଖନ୍ତୁ (Your Name)" maxlength="15">
+            <button id="create-btn" class="btn primary">➕ Create New Room</button>
+            
+            <div class="divider">କିମ୍ବା (OR)</div>
+            
+            <input type="text" id="room-input" placeholder="4-Digit Room ID ଦିଅନ୍ତୁ" maxlength="4">
+            <button id="join-btn" class="btn secondary">🚀 Join Room</button>
+        </div>
+
+        <!-- Room Screen (Hidden initially) -->
+        <div id="room-screen" class="card hidden">
+            <div class="room-info">
+                <p>Room ID: <strong id="display-room-id">----</strong></p>
+                <button id="copy-btn" class="small-btn">Copy</button>
+            </div>
+            
+            <div id="participants-list" class="participants">
+                <!-- Players will appear here -->
+            </div>
+
+            <div class="controls">
+                <button id="mic-btn" class="btn mic-on">🎤 Mic ON</button>
+                <button id="leave-btn" class="btn danger">❌ Leave</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PeerJS for Free Unlimited Voice Chat -->
+    <script src="https://unpkg.com"></script>
+    <script src="app.js"></script>
+</body>
+</html>

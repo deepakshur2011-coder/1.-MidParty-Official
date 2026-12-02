@@ -3,13 +3,13 @@ let myStream = null;
 let myName = "";
 let roomId = "";
 let isMicOn = true;
-let isSeated = false; // ସିଟ୍ ରେ ବସିଛନ୍ତି କି ନାହିଁ
-const MAX_SEATS = 35; // ସର୍ବାଧିକ ୩୫ଟି ସିଟ୍
+let isSeated = false;
+const MAX_SEATS = 35;
 
-const peers = {}; // All connected peers (Data)
-const calls = {}; // Active voice streams
+const peers = {};
+const calls = {};
 const audioElements = {};
-const memberInfo = {}; // { peerId: { name, isSeated } }
+const memberInfo = {};
 
 // UI Elements
 const homeScreen = document.getElementById('home-screen');
@@ -24,7 +24,12 @@ const participantsList = document.getElementById('participants-list');
 const micBtn = document.getElementById('mic-btn');
 const leaveBtn = document.getElementById('leave-btn');
 
-// Add Seat Toggle Button dynamically
+// Status Badge
+const statusBadge = document.createElement('div');
+statusBadge.style.cssText = "font-size: 12px; color: #facc15; margin-bottom: 10px; font-weight: bold;";
+roomScreen.insertBefore(statusBadge, document.querySelector('.room-info'));
+
+// Seat Button
 const seatBtn = document.createElement('button');
 seatBtn.className = 'btn secondary';
 seatBtn.style.marginBottom = '10px';
@@ -41,12 +46,10 @@ async function getAudioStream() {
     }
 }
 
-// Generate 4-digit Room ID
 function generateRoomId() {
     return Math.floor(1000 + Math.random() * 9000).toString();
 }
 
-// Count total seated members
 function getSeatedCount() {
     let count = isSeated ? 1 : 0;
     Object.values(memberInfo).forEach(m => {
@@ -55,28 +58,21 @@ function getSeatedCount() {
     return count;
 }
 
-// Update Room UI (Seats & Audience)
 function updateParticipantsUI() {
     const seatedCount = getSeatedCount();
     const totalRoomMembers = Object.keys(memberInfo).length + 1;
 
     participantsList.innerHTML = `
         <div style="grid-column: 1 / -1; color: #38bdf8; font-weight: bold; margin-bottom: 5px;">
-            💺 Seats: ${seatedCount} / ${MAX_SEATS} &nbsp;|&nbsp; 👥 Room Members: ${totalRoomMembers}
+            💺 Seats: ${seatedCount} / ${MAX_SEATS} &nbsp;|&nbsp; 👥 Room: ${totalRoomMembers}
         </div>
     `;
 
-    // Show Seated Members first
-    if (isSeated) {
-        addMemberCard(`${myName} (You)`, true);
-    }
+    if (isSeated) addMemberCard(`${myName} (You)`);
     Object.keys(memberInfo).forEach(id => {
-        if (memberInfo[id].isSeated) {
-            addMemberCard(memberInfo[id].name, true);
-        }
+        if (memberInfo[id].isSeated) addMemberCard(memberInfo[id].name);
     });
 
-    // Show Audience (Unseated) Members
     const audienceList = [];
     if (!isSeated) audienceList.push(`${myName} (You)`);
     Object.keys(memberInfo).forEach(id => {
@@ -86,11 +82,10 @@ function updateParticipantsUI() {
     if (audienceList.length > 0) {
         const audDiv = document.createElement('div');
         audDiv.style.cssText = "grid-column: 1 / -1; background: #0f172a; padding: 10px; border-radius: 10px; font-size: 13px; color: #94a3b8; text-align: left; margin-top: 5px;";
-        audDiv.innerHTML = `<strong>👀 Audience (ଶୁଣୁଛନ୍ତି):</strong> ${audienceList.join(', ')}`;
+        audDiv.innerHTML = `<strong>👀 Audience:</strong> ${audienceList.join(', ')}`;
         participantsList.appendChild(audDiv);
     }
 
-    // Update Seat & Mic Buttons
     if (isSeated) {
         seatBtn.innerText = "🚶 Leave Seat (ସିଟ୍ ଛାଡ଼ନ୍ତୁ)";
         micBtn.style.display = "block";
@@ -100,14 +95,13 @@ function updateParticipantsUI() {
     }
 }
 
-function addMemberCard(name, seated) {
+function addMemberCard(name) {
     const div = document.createElement('div');
     div.className = 'player-card active';
     div.innerText = `🎙️ ${name}`;
     participantsList.appendChild(div);
 }
 
-// Broadcast my status (seated/unseated) to everyone
 function broadcastStatus() {
     Object.values(peers).forEach(conn => {
         if (conn.open) {
@@ -117,11 +111,12 @@ function broadcastStatus() {
     updateParticipantsUI();
 }
 
-// Setup Data Connection with a peer
 function setupDataConnection(conn) {
     peers[conn.peer] = conn;
 
     conn.on('open', () => {
+        statusBadge.innerText = "🟢 Connected to Room";
+        statusBadge.style.color = "#4ade80";
         conn.send({
             type: 'sync',
             name: myName,
@@ -135,7 +130,6 @@ function setupDataConnection(conn) {
             memberInfo[conn.peer] = { name: data.name, isSeated: data.isSeated };
             updateParticipantsUI();
 
-            // Connect to any other members in the room
             if (data.knownPeers) {
                 data.knownPeers.forEach(pId => {
                     if (pId !== peer.id && !peers[pId]) {
@@ -145,7 +139,6 @@ function setupDataConnection(conn) {
                 });
             }
 
-            // If I am seated, send my voice stream to this member
             if (isSeated && myStream && !calls[conn.peer]) {
                 const call = peer.call(conn.peer, myStream);
                 calls[conn.peer] = call;
@@ -167,13 +160,11 @@ function setupDataConnection(conn) {
     });
 }
 
-// Setup Peer Voice & Data Listeners
 function setupPeerEvents() {
     peer.on('connection', (conn) => {
         setupDataConnection(conn);
     });
 
-    // Receive voice stream from seated members (Audience can also listen!)
     peer.on('call', (call) => {
         call.answer(isSeated ? myStream : null);
         call.on('stream', (remoteStream) => {
@@ -188,11 +179,11 @@ function setupPeerEvents() {
     });
 }
 
-// Seat Button Click (Take Seat or Leave Seat)
+// Seat Toggle
 seatBtn.addEventListener('click', async () => {
     if (!isSeated) {
         if (getSeatedCount() >= MAX_SEATS) {
-            alert("ସମସ୍ତ ୩୫ଟି ସିଟ୍ ପୂର୍ଣ୍ଣ ହୋଇଯାଇଛି! ଆପଣ କେବଳ ରୁମ୍ ରେ ରହି ଶୁଣିପାରିବେ।");
+            alert("ସମସ୍ତ ୩୫ଟି ସିଟ୍ ପୂର୍ଣ୍ଣ ହୋଇଯାଇଛି!");
             return;
         }
         if (!myStream) {
@@ -205,42 +196,60 @@ seatBtn.addEventListener('click', async () => {
         micBtn.innerText = "🎤 Mic ON";
         micBtn.className = "btn mic-on";
 
-        // Send voice to everyone in the room
         Object.keys(peers).forEach(pId => {
             const call = peer.call(pId, myStream);
             calls[pId] = call;
         });
     } else {
         isSeated = false;
-        if (myStream) {
-            myStream.getAudioTracks()[0].enabled = false;
-        }
+        if (myStream) myStream.getAudioTracks()[0].enabled = false;
         Object.values(calls).forEach(c => c.close());
         for (let k in calls) delete calls[k];
     }
     broadcastStatus();
 });
 
-// Create New Room (Host automatically takes Seat #1)
+// Create New Room (Instant UI Open)
 createBtn.addEventListener('click', async () => {
+    createBtn.innerText = "⏳ Creating Room...";
+    createBtn.disabled = true;
+
     myName = usernameInput.value.trim() || "Host";
-    if (!(await getAudioStream())) return;
+    if (!(await getAudioStream())) {
+        createBtn.innerText = "➕ Create New Room";
+        createBtn.disabled = false;
+        return;
+    }
 
     isSeated = true;
     roomId = generateRoomId();
-    peer = new Peer(`midparty-${roomId}`);
 
-    peer.on('open', () => {
-        homeScreen.classList.add('hidden');
-        roomScreen.classList.remove('hidden');
-        displayRoomId.innerText = roomId;
-        setupPeerEvents();
-        updateParticipantsUI();
+    // Open Room Screen Immediately
+    homeScreen.classList.add('hidden');
+    roomScreen.classList.remove('hidden');
+    displayRoomId.innerText = roomId;
+    statusBadge.innerText = "🟡 Connecting Server...";
+    updateParticipantsUI();
+
+    peer = new Peer(`midparty-v1-${roomId}`, {
+        config: {
+            iceServers: [
+                { urls: 'stun:://google.com' },
+                { urls: 'stun:://google.com' }
+            ]
+        }
     });
 
-    peer.on('error', () => {
-        alert("Room ତିଆରି କରିବାରେ ତ୍ରୁଟି ହେଲା, ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।");
-        location.reload();
+    setupPeerEvents();
+
+    peer.on('open', () => {
+        statusBadge.innerText = "🟢 Room Live & Ready";
+        statusBadge.style.color = "#4ade80";
+    });
+
+    peer.on('error', (err) => {
+        statusBadge.innerText = "🔴 Server Error: " + err.type;
+        statusBadge.style.color = "#f87171";
     });
 });
 
@@ -253,24 +262,35 @@ joinBtn.addEventListener('click', async () => {
         return;
     }
 
-    // If seats available, ask mic & take seat; otherwise join as Audience
-    peer = new Peer();
+    joinBtn.innerText = "⏳ Joining...";
+    joinBtn.disabled = true;
 
-    peer.on('open', () => {
-        const hostPeerId = `midparty-${roomId}`;
-        const conn = peer.connect(hostPeerId);
-        setupDataConnection(conn);
+    homeScreen.classList.add('hidden');
+    roomScreen.classList.remove('hidden');
+    displayRoomId.innerText = roomId;
+    statusBadge.innerText = "🟡 Joining Room...";
+    updateParticipantsUI();
 
-        homeScreen.classList.add('hidden');
-        roomScreen.classList.remove('hidden');
-        displayRoomId.innerText = roomId;
-        setupPeerEvents();
-        updateParticipantsUI();
+    peer = new Peer({
+        config: {
+            iceServers: [
+                { urls: 'stun:://google.com' },
+                { urls: 'stun:://google.com' }
+            ]
+        }
     });
 
-    peer.on('error', () => {
-        alert("Room ID ଭୁଲ୍ ଅଛି କିମ୍ବା Room ବନ୍ଦ ହୋଇଯାଇଛି।");
-        location.reload();
+    setupPeerEvents();
+
+    peer.on('open', () => {
+        const hostPeerId = `midparty-v1-${roomId}`;
+        const conn = peer.connect(hostPeerId);
+        setupDataConnection(conn);
+    });
+
+    peer.on('error', (err) => {
+        statusBadge.innerText = "🔴 Room ମିଳିଲା ନାହିଁ (" + err.type + ")";
+        statusBadge.style.color = "#f87171";
     });
 });
 

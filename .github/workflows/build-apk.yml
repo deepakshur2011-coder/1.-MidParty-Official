@@ -25,9 +25,11 @@ jobs:
 
       - name: Initialize Capacitor App
         run: |
+          mkdir -p www
+          cp index.html style.css app.js www/ || true
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "MidParty-Official" "com.midparty.official" --web-dir="."
+          npx cap init "MidParty-Official" "com.midparty.official" --web-dir="www"
 
       - name: Configure Live Auto-Update & Permissions
         run: |
@@ -36,9 +38,9 @@ jobs:
             const config = {
               appId: "com.midparty.official",
               appName: "MidParty-Official",
-              webDir: ".",
+              webDir: "www",
               server: {
-                url: "https://github.io",
+                url: "https://deepakshur2011-coder.github.io/1.-MidParty-Official/",
                 cleartext: true
               }
             };

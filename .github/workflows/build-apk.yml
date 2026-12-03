@@ -51,8 +51,10 @@ jobs:
 
       - name: Set Custom APK Icon from logo.png
         run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for dir in android/app/src/main/res/mipmap-*; do
             if [ -d "$dir" ]; then
+              rm -f "$dir"/*
               cp logo.png "$dir/ic_launcher.png"
               cp logo.png "$dir/ic_launcher_round.png"
               cp logo.png "$dir/ic_launcher_foreground.png"

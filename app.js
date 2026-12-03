@@ -1,4 +1,6 @@
-// --- DATABASE & USER STATE ---
+const CURRENT_APP_VERSION = "1.1";
+const GITHUB_PAGES_URL = "https://github.io";
+
 let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
 let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
 let mySeatIndex = -1;
@@ -6,14 +8,98 @@ let isMicOn = false;
 let micStream = null;
 let seatsData = Array(35).fill(null);
 
-// Auto-check if already logged in
 window.onload = function() {
+    initNetworkMonitor();
+    checkForInAppUpdates();
     if (currentUser) {
         enterPartyRoom();
     }
 };
 
-// --- NAVIGATION BETWEEN LOGIN OPTIONS ---
+function initNetworkMonitor() {
+    const banner = document.getElementById('network-banner');
+
+    function updateOnlineStatus() {
+        if (!navigator.onLine) {
+            banner.innerText = "⚠️ No Internet Connection! Showing offline cached screen.";
+            banner.className = "network-banner";
+            banner.classList.remove('hidden');
+        } else {
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn && (conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g' || conn.downlink < 0.5)) {
+                banner.innerText = "🐢 Slow Network Detected! Voice & rooms may load slowly.";
+                banner.className = "network-banner slow";
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+    }
+
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    setInterval(updateOnlineStatus, 4000);
+    updateOnlineStatus();
+}
+
+function executeWithNetworkCheck(loadingMessage, callback) {
+    const loader = document.getElementById('loading-overlay');
+    const loaderText = document.getElementById('loading-text');
+
+    if (!navigator.onLine) {
+        alert("⚠️ No Internet Connection! Please turn on Mobile Data or Wi-Fi to enter rooms or sit.");
+        return;
+    }
+
+    loaderText.innerText = loadingMessage;
+    loader.classList.remove('hidden');
+
+    let slowTimer = setTimeout(() => {
+        loaderText.innerText = "🐢 Net is slow... Please wait, still connecting...";
+    }, 3000);
+
+    setTimeout(() => {
+        clearTimeout(slowTimer);
+        loader.classList.add('hidden');
+        callback();
+    }, 900);
+}
+
+async function checkForInAppUpdates() {
+    if (!navigator.onLine) return;
+    const savedVer = localStorage.getItem('midparty_installed_version') || CURRENT_APP_VERSION;
+
+    try {
+        const res = await fetch(`${GITHUB_PAGES_URL}/version.json?t=${Date.now()}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.version && data.version !== savedVer) {
+            window.latestRemoteVersion = data.version;
+            document.getElementById('update-msg').innerText = data.message || "New features and improvements are ready!";
+            document.getElementById('update-modal').classList.remove('hidden');
+        }
+    } catch (e) {}
+}
+
+function applyInAppUpdate() {
+    if (!navigator.onLine) {
+        alert("⚠️ Internet required to download update!");
+        return;
+    }
+    document.getElementById('update-modal').classList.add('hidden');
+    executeWithNetworkCheck("🚀 Downloading & Applying Update...", () => {
+        if (window.latestRemoteVersion) {
+            localStorage.setItem('midparty_installed_version', window.latestRemoteVersion);
+        }
+        window.location.href = `${GITHUB_PAGES_URL}/index.html?v=${Date.now()}`;
+    });
+}
+
+function dismissUpdate() {
+    document.getElementById('update-modal').classList.add('hidden');
+}
+
 function showForm(formId) {
     document.getElementById('login-options').classList.add('hidden');
     document.getElementById('id-form').classList.add('hidden');
@@ -29,7 +115,6 @@ function backToOptions() {
     document.getElementById('login-options').classList.remove('hidden');
 }
 
-// --- GENERATE UNIQUE FIXED 8-DIGIT ID ---
 function generateUnique8DigitID() {
     let newId;
     let exists = true;
@@ -40,7 +125,6 @@ function generateUnique8DigitID() {
     return newId;
 }
 
-// --- 1. LOGIN WITH 8-DIGIT MIDPARTY ID ---
 function loginWithID() {
     const idInput = document.getElementById('login-mp-id').value.trim();
     const passInput = document.getElementById('login-mp-pass').value.trim();
@@ -50,17 +134,18 @@ function loginWithID() {
         return;
     }
 
-    const user = usersDB.find(u => u.mpId === idInput && u.password === passInput);
-    if (user) {
-        currentUser = user;
-        localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
-        enterPartyRoom();
-    } else {
-        alert("Invalid 8-Digit ID or Password!");
-    }
+    executeWithNetworkCheck("Verifying MidParty ID...", () => {
+        const user = usersDB.find(u => u.mpId === idInput && u.password === passInput);
+        if (user) {
+            currentUser = user;
+            localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
+            enterPartyRoom();
+        } else {
+            alert("Invalid 8-Digit ID or Password!");
+        }
+    });
 }
 
-// --- 2. LOGIN OR CREATE ACCOUNT WITH EMAIL ---
 function loginWithEmail() {
     const name = document.getElementById('email-name').value.trim() || "User";
     const email = document.getElementById('user-email').value.trim().toLowerCase();
@@ -71,29 +156,28 @@ function loginWithEmail() {
         return;
     }
 
-    let user = usersDB.find(u => u.email === email);
-    if (user) {
-        if (user.password === pass) {
-            currentUser = user;
+    executeWithNetworkCheck("Connecting to Party Server...", () => {
+        let user = usersDB.find(u => u.email === email);
+        if (user) {
+            if (user.password === pass) {
+                currentUser = user;
+            } else {
+                alert("Wrong password for this Email!");
+                return;
+            }
         } else {
-            alert("Wrong password for this Email!");
-            return;
+            const fixedId = generateUnique8DigitID();
+            user = { mpId: fixedId, name: name, email: email, phone: "", password: pass };
+            usersDB.push(user);
+            localStorage.setItem('midparty_users', JSON.stringify(usersDB));
+            currentUser = user;
+            alert(`🎉 Account Created!\nYour Fixed 8-Digit MidParty ID is: ${fixedId}\nSave this ID to login anytime!`);
         }
-    } else {
-        // Create New Account with Fixed 8-Digit ID
-        const fixedId = generateUnique8DigitID();
-        user = { mpId: fixedId, name: name, email: email, phone: "", password: pass };
-        usersDB.push(user);
-        localStorage.setItem('midparty_users', JSON.stringify(usersDB));
-        currentUser = user;
-        alert(`🎉 Account Created!\nYour Fixed 8-Digit MidParty ID is: ${fixedId}\nSave this ID to login anytime!`);
-    }
-
-    localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
-    enterPartyRoom();
+        localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
+        enterPartyRoom();
+    });
 }
 
-// --- 3. LOGIN OR CREATE ACCOUNT WITH PHONE ---
 function loginWithPhone() {
     const name = document.getElementById('phone-name').value.trim() || "User";
     const phone = document.getElementById('user-phone').value.trim();
@@ -104,29 +188,28 @@ function loginWithPhone() {
         return;
     }
 
-    let user = usersDB.find(u => u.phone === phone);
-    if (user) {
-        if (user.password === pass) {
-            currentUser = user;
+    executeWithNetworkCheck("Connecting to Party Server...", () => {
+        let user = usersDB.find(u => u.phone === phone);
+        if (user) {
+            if (user.password === pass) {
+                currentUser = user;
+            } else {
+                alert("Wrong password for this Phone Number!");
+                return;
+            }
         } else {
-            alert("Wrong password for this Phone Number!");
-            return;
+            const fixedId = generateUnique8DigitID();
+            user = { mpId: fixedId, name: name, email: "", phone: phone, password: pass };
+            usersDB.push(user);
+            localStorage.setItem('midparty_users', JSON.stringify(usersDB));
+            currentUser = user;
+            alert(`🎉 Account Created!\nYour Fixed 8-Digit MidParty ID is: ${fixedId}\nSave this ID to login anytime!`);
         }
-    } else {
-        // Create New Account with Fixed 8-Digit ID
-        const fixedId = generateUnique8DigitID();
-        user = { mpId: fixedId, name: name, email: "", phone: phone, password: pass };
-        usersDB.push(user);
-        localStorage.setItem('midparty_users', JSON.stringify(usersDB));
-        currentUser = user;
-        alert(`🎉 Account Created!\nYour Fixed 8-Digit MidParty ID is: ${fixedId}\nSave this ID to login anytime!`);
-    }
-
-    localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
-    enterPartyRoom();
+        localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
+        enterPartyRoom();
+    });
 }
 
-// --- ENTER 35-SEAT PARTY ROOM ---
 function enterPartyRoom() {
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('party-room').classList.remove('hidden');
@@ -146,7 +229,6 @@ function logoutUser() {
     backToOptions();
 }
 
-// --- RENDER 35 SEATS ---
 function renderSeats() {
     const grid = document.getElementById('seats-grid');
     grid.innerHTML = '';
@@ -171,72 +253,19 @@ function handleSeatClick(index) {
         return;
     }
 
-    if (mySeatIndex === index) {
-        // Leave seat
-        seatsData[index] = null;
-        mySeatIndex = -1;
-        if (isMicOn) toggleMic();
-        addChatMessage(`${currentUser.name} left Seat ${index + 1}.`, "system");
-    } else {
-        // Move to new seat
-        if (mySeatIndex !== -1) seatsData[mySeatIndex] = null;
-        seatsData[index] = currentUser;
-        mySeatIndex = index;
-        addChatMessage(`${currentUser.name} sat on Seat ${index + 1}.`, "system");
-    }
-    renderSeats();
-}
-
-// --- MICROPHONE PERMISSION & TOGGLE ---
-async function toggleMic() {
-    if (mySeatIndex === -1) {
-        alert("Please tap a seat first to sit down before turning on your Mic!");
-        return;
-    }
-
-    const micBtn = document.getElementById('mic-btn');
-    if (!isMicOn) {
-        try {
-            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            isMicOn = true;
-            micBtn.innerText = "🎙️ Mic On";
-            micBtn.className = "control-btn mic-on";
-        } catch (err) {
-            alert("Microphone permission denied! Please allow mic access in Android settings.");
+    executeWithNetworkCheck(`Connecting to Seat ${index + 1}...`, () => {
+        if (mySeatIndex === index) {
+            seatsData[index] = null;
+            mySeatIndex = -1;
+            if (isMicOn) toggleMic();
+            addChatMessage(`${currentUser.name} left Seat ${index + 1}.`, "system");
+        } else {
+            if (mySeatIndex !== -1) seatsData[mySeatIndex] = null;
+            seatsData[index] = currentUser;
+            mySeatIndex = index;
+            addChatMessage(`${currentUser.name} sat on Seat ${index + 1}.`, "system");
         }
-    } else {
-        if (micStream) {
-            micStream.getTracks().forEach(track => track.stop());
-        }
-        isMicOn = false;
-        micBtn.innerText = "🎤 Mic Off";
-        micBtn.className = "control-btn mic-off";
-    }
-    renderSeats();
+        renderSeats();
+    });
 }
 
-// --- CHAT, GIFT & MUSIC ---
-function sendMessage() {
-    const input = document.getElementById('chat-input');
-    const text = input.value.trim();
-    if (!text) return;
-    addChatMessage(`${currentUser.name}: ${text}`);
-    input.value = '';
-}
-
-function sendGift() {
-    addChatMessage(`🎁 ${currentUser.name} sent a Super Rocket Gift to the room! 🚀`, "gift");
-}
-
-function toggleMusic() {
-    addChatMessage(`🎵 Background Party Music toggled by ${currentUser.name}.`, "system");
-}
-
-function addChatMessage(msg, type = "") {
-    const chatBox = document.getElementById('chat-box');
-    const div = document.createElement('div');
-    div.className = 'chat-msg ' + type;
-    div.innerText = msg;
-    chatBox.appendChild(div);
-    chatBox.scrollTop = chatBox.scrollHeight;
-}

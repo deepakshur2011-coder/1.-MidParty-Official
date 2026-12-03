@@ -8,36 +8,34 @@ if (savedCss) {
     s.innerHTML = savedCss;
     document.head.appendChild(s);
 }
+
 if (savedJs && !window.__mpLoaded) {
     window.__mpLoaded = true;
     const sc = document.createElement('script');
     sc.textContent = savedJs;
     document.head.appendChild(sc);
-    throw new Error("MP_UPDATED");
+} else {
+    window.__mpBaseActive = true;
 }
-
-let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
-let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
-let mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);
+if (window.__mpBaseActive) {
+var usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
+var currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
+var mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);
 
 window.onload = function() {
     initNetworkMonitor();
     checkForInAppUpdates();
     if (currentUser) enterPartyRoom();
 };
- async function checkRealNet() {
-    const c = new AbortController();
-    const id = setTimeout(() => c.abort(), 5000);
-    try {
-        await fetch("https://google.com" + Date.now(), {
-            mode: 'no-cors', cache: 'no-store', signal: c.signal
-        });
-        clearTimeout(id);
-        return true;
-    } catch (e) {
-        clearTimeout(id);
-        return false;
-    }
+
+function checkRealNet() {
+    return new Promise((resolve) => {
+        const img = new Image();
+        const timer = setTimeout(() => { img.src = ""; resolve(false); }, 5000);
+        img.onload = () => { clearTimeout(timer); resolve(true); };
+        img.onerror = () => { clearTimeout(timer); resolve(false); };
+        img.src = "https://google.com" + Date.now();
+    });
 }
 
 function initNetworkMonitor() {
@@ -72,16 +70,13 @@ async function checkForInAppUpdates() {
     const savedVer = localStorage.getItem('midparty_installed_version') || CURRENT_APP_VERSION;
     try {
         const res = await fetch(`${RAW_BASE_URL}/version.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) { alert("Error: HTTP " + res.status); return; }
         const data = await res.json();
         if (data.version && data.version !== savedVer) {
             window.latestRemoteVersion = data.version;
             document.getElementById('update-msg').innerText = data.message || "New update ready!";
             document.getElementById('update-modal').classList.remove('hidden');
         }
-    } catch (e) {
-        alert("Error: " + e.message);
-    }
+    } catch (e) {}
 }
 
 async function applyInAppUpdate() {
@@ -99,7 +94,7 @@ async function applyInAppUpdate() {
         alert("✅ Update Completed!");
         location.reload();
     } catch (err) {
-        alert("⚠️ Update failed!");
+        alert("⚠️ Update failed! Check internet.");
     }
 }
 
@@ -229,4 +224,5 @@ function addChat(msg, type = "") {
     const div = document.createElement('div');
     div.className = 'chat-msg ' + type; div.innerText = msg;
     box.appendChild(div); box.scrollTop = box.scrollHeight;
+}
 }

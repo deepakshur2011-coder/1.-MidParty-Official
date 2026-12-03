@@ -41,7 +41,7 @@ async function getAudioStream() {
         myStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         return true;
     } catch (err) {
-        alert("ମାଇକ୍ରୋଫୋନ୍ ଅନୁମତି (Microphone Permission) ଦିଅନ୍ତୁ!");
+        alert("Please allow Microphone permission!");
         return false;
     }
 }
@@ -87,10 +87,10 @@ function updateParticipantsUI() {
     }
 
     if (isSeated) {
-        seatBtn.innerText = "🚶 Leave Seat (ସିଟ୍ ଛାଡ଼ନ୍ତୁ)";
+        seatBtn.innerText = "🚶 Leave Seat";
         micBtn.style.display = "block";
     } else {
-        seatBtn.innerText = seatedCount >= MAX_SEATS ? "🚫 Seats Full (35/35)" : "🪑 Take Seat (ସିଟ୍ ରେ ବସନ୍ତୁ)";
+        seatBtn.innerText = seatedCount >= MAX_SEATS ? "🚫 Seats Full (35/35)" : "🪑 Take Seat";
         micBtn.style.display = "none";
     }
 }
@@ -183,7 +183,7 @@ function setupPeerEvents() {
 seatBtn.addEventListener('click', async () => {
     if (!isSeated) {
         if (getSeatedCount() >= MAX_SEATS) {
-            alert("ସମସ୍ତ ୩୫ଟି ସିଟ୍ ପୂର୍ଣ୍ଣ ହୋଇଯାଇଛି!");
+            alert("All 35 seats are full! You can stay in the room as audience.");
             return;
         }
         if (!myStream) {
@@ -209,7 +209,7 @@ seatBtn.addEventListener('click', async () => {
     broadcastStatus();
 });
 
-// Create New Room (Instant UI Open)
+// Create New Room
 createBtn.addEventListener('click', async () => {
     createBtn.innerText = "⏳ Creating Room...";
     createBtn.disabled = true;
@@ -224,7 +224,6 @@ createBtn.addEventListener('click', async () => {
     isSeated = true;
     roomId = generateRoomId();
 
-    // Open Room Screen Immediately
     homeScreen.classList.add('hidden');
     roomScreen.classList.remove('hidden');
     displayRoomId.innerText = roomId;
@@ -258,7 +257,7 @@ joinBtn.addEventListener('click', async () => {
     myName = usernameInput.value.trim() || "Member";
     roomId = roomInput.value.trim();
     if (roomId.length !== 4) {
-        alert("ଦୟାକରି 4-Digit Room ID ଦିଅନ୍ତୁ!");
+        alert("Please enter a valid 4-Digit Room ID!");
         return;
     }
 
@@ -289,7 +288,7 @@ joinBtn.addEventListener('click', async () => {
     });
 
     peer.on('error', (err) => {
-        statusBadge.innerText = "🔴 Room ମିଳିଲା ନାହିଁ (" + err.type + ")";
+        statusBadge.innerText = "🔴 Room not found (" + err.type + ")";
         statusBadge.style.color = "#f87171";
     });
 });

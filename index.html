@@ -3,37 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MidParty-Official v1.0</title>
+    <title>MidParty-Official v1.1</title>
+    <link rel="icon" type="image/png" href="logo.png">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>🎙️ MidParty-Official</h1>
-            <span class="version">v1.0 • 4-Player Voice Chat</span>
+            <img src="logo.png" alt="MidParty Logo" style="width: 85px; height: 85px; border-radius: 20px; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);">
+            <h1>MidParty-Official</h1>
+            <span class="version">v1.1 • 35-Seat Party Voice Chat</span>
         </header>
 
         <!-- Home Screen -->
         <div id="home-screen" class="card">
-            <input type="text" id="username" placeholder="ଆପଣଙ୍କ ନାମ ଲେଖନ୍ତୁ (Your Name)" maxlength="15">
+            <input type="text" id="username" placeholder="Enter Your Name" maxlength="15">
             <button id="create-btn" class="btn primary">➕ Create New Room</button>
             
-            <div class="divider">କିମ୍ବା (OR)</div>
+            <div class="divider">OR</div>
             
-            <input type="text" id="room-input" placeholder="4-Digit Room ID ଦିଅନ୍ତୁ" maxlength="4">
+            <input type="text" id="room-input" placeholder="Enter 4-Digit Room ID" maxlength="4">
             <button id="join-btn" class="btn secondary">🚀 Join Room</button>
         </div>
 
-        <!-- Room Screen (Hidden initially) -->
+        <!-- Room Screen -->
         <div id="room-screen" class="card hidden">
             <div class="room-info">
                 <p>Room ID: <strong id="display-room-id">----</strong></p>
                 <button id="copy-btn" class="small-btn">Copy</button>
             </div>
             
-            <div id="participants-list" class="participants">
-                <!-- Players will appear here -->
-            </div>
+            <div id="participants-list" class="participants"></div>
 
             <div class="controls">
                 <button id="mic-btn" class="btn mic-on">🎤 Mic ON</button>
@@ -42,7 +42,6 @@
         </div>
     </div>
 
-    <!-- PeerJS for Free Unlimited Voice Chat -->
     <script src="https://unpkg.com"></script>
     <script src="app.js"></script>
 </body>

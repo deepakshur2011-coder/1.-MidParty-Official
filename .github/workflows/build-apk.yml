@@ -24,19 +24,34 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Assets for Fast Loading
+      - name: Copy All Web Assets (HTML, CSS, JS, Images)
         run: |
           mkdir -p www
-          cp index.html www/
-          cp app.js www/
-          cp logo.png www/
+          cp -r *.html *.js *.png www/ 2>/dev/null || true
+          cp -r *.css www/ 2>/dev/null || true
 
       - name: Initialize Capacitor Android Project
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "MidParty-Official" "com.midparty.official" --web-dir=www
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.midparty.official",
+            "appName": "MidParty-Official",
+            "webDir": "www",
+            "server": {
+              "cleartext": true,
+              "androidScheme": "http"
+            }
+          }
+          EOF
           npx cap add android
+
+      - name: Add Microphone & Network Permissions to AndroidManifest
+        run: |
+          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
 
       - name: Set Custom APK Icon from logo.png
         run: |

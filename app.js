@@ -1,5 +1,88 @@
 const CURRENT_APP_VERSION = "1.1";
 const RAW_BASE_URL = "https://githubusercontent.com";
+
+// ସେଭ୍ ହୋଇଥିବା ନୂଆ ଅପଡେଟ୍ ଲୋଡ୍ କରିବା ପାଇଁ
+(function loadCachedUpdate() {
+    const css = localStorage.getItem('midparty_cached_css');
+    const js = localStorage.getItem('midparty_cached_js');
+    if (css) { const s = document.createElement('style'); s.innerHTML = css; document.head.appendChild(s); }
+    if (js && !window.__mpUpdated) { window.__mpUpdated = true; new Function(js)(); throw new Error("Updated"); }
+})();
+
+let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
+let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
+let mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);
+
+window.onload = function() {
+    initNetworkMonitor();
+    checkForInAppUpdates();
+    if (currentUser) enterPartyRoom();
+};
+ async function checkRealNet() {
+    const c = new AbortController();
+    const id = setTimeout(() => c.abort(), 5000);
+    try {
+        await fetch("https://google.com" + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: c.signal });
+        clearTimeout(id); return true;
+    } catch (e) { clearTimeout(id); return false; }
+}
+
+function initNetworkMonitor() {
+    const banner = document.getElementById('network-banner');
+    if (!banner) return;
+    async function ping() {
+        const ok = await checkRealNet();
+        if (!ok) {
+            banner.innerText = "⚠️ No Internet Connection! Showing offline screen.";
+            banner.className = "network-banner";
+            banner.classList.remove('hidden');
+        } else banner.classList.add('hidden');
+    }
+    setInterval(ping, 5000); ping();
+}
+
+async function runWithNet(msg, cb) {
+    const loader = document.getElementById('loading-overlay');
+    const txt = document.getElementById('loading-text');
+    if (loader && txt) { txt.innerText = msg; loader.classList.remove('hidden'); }
+    const slow = setTimeout(() => { if (txt) txt.innerText = "⚠️ Net is slow, please wait..."; }, 2000);
+    const ok = await checkRealNet();
+    clearTimeout(slow);
+    if (loader) loader.classList.add('hidden');
+    if (!ok) { alert("⚠️ No Internet Connection!"); return; }
+    cb();
+}
+async function checkForInAppUpdates() {
+    const savedVer = localStorage.getItem('midparty_installed_version') || CURRENT_APP_VERSION;
+    try {
+        const res = await fetch(`${RAW_BASE_URL}/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (data.version && data.version !== savedVer) {
+            window.latestRemoteVersion = data.version;
+            document.getElementById('update-msg').innerText = data.message || "New update ready!";
+            document.getElementById('update-modal').classList.remove('hidden');
+        }
+    } catch (e) {}
+}
+
+async function applyInAppUpdate() {
+    document.getElementById('update-modal').classList.add('hidden');
+    try {
+        const [cssRes, jsRes] = await Promise.all([
+            fetch(`${RAW_BASE_URL}/style.css?t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${RAW_BASE_URL}/app.js?t=${Date.now()}`, { cache: 'no-store' })
+        ]);
+        localStorage.setItem('midparty_cached_css', await cssRes.text());
+        localStorage.setItem('midparty_cached_js', await jsRes.text());
+        if (window.latestRemoteVersion) localStorage.setItem('midparty_installed_version', window.latestRemoteVersion);
+        alert("✅ Update Completed!");
+        location.reload();
+    } catch (err) { alert("⚠️ Update failed! Check internet."); }
+}
+
+function dismissUpdate() { document.getElementById('update-modal').classList.add('hidden'); }
+const CURRENT_APP_VERSION = "1.1";
+const RAW_BASE_URL = "https://githubusercontent.com";
 let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
 let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
 let mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);

@@ -1,15 +1,21 @@
 const CURRENT_APP_VERSION = "1.1";
 const RAW_BASE_URL = "https://githubusercontent.com";
 
-// ସେଭ୍ ହୋଇଥିବା ନୂଆ ଅପଡେଟ୍ ଲୋଡ୍ କରିବା ପାଇଁ
-(function loadCachedUpdate() {
-    const css = localStorage.getItem('midparty_cached_css');
-    const js = localStorage.getItem('midparty_cached_js');
-    if (css) { const s = document.createElement('style'); s.innerHTML = css; document.head.appendChild(s); }
-    if (js && !window.__mpUpdated) { window.__mpUpdated = true; new Function(js)(); throw new Error("Updated"); }
-})();
+const savedCss = localStorage.getItem('midparty_cached_css');
+const savedJs = localStorage.getItem('midparty_cached_js');
+if (savedCss) {
+    const s = document.createElement('style');
+    s.innerHTML = css;
+    document.head.appendChild(s);
+}
+if (savedJs && !window.__mpLoaded) {
+    window.__mpLoaded = true;
+    const sc = document.createElement('script');
+    sc.textContent = savedJs;
+    document.head.appendChild(sc);
+    throw new Error("Loaded");
+}
 
-let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
 let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
 let mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);
 

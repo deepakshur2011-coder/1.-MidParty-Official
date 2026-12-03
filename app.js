@@ -1,315 +1,242 @@
-let peer = null;
-let myStream = null;
-let myName = "";
-let roomId = "";
-let isMicOn = true;
-let isSeated = false;
-const MAX_SEATS = 35;
+// --- DATABASE & USER STATE ---
+let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
+let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
+let mySeatIndex = -1;
+let isMicOn = false;
+let micStream = null;
+let seatsData = Array(35).fill(null);
 
-const peers = {};
-const calls = {};
-const audioElements = {};
-const memberInfo = {};
-
-// UI Elements
-const homeScreen = document.getElementById('home-screen');
-const roomScreen = document.getElementById('room-screen');
-const usernameInput = document.getElementById('username');
-const roomInput = document.getElementById('room-input');
-const createBtn = document.getElementById('create-btn');
-const joinBtn = document.getElementById('join-btn');
-const displayRoomId = document.getElementById('display-room-id');
-const copyBtn = document.getElementById('copy-btn');
-const participantsList = document.getElementById('participants-list');
-const micBtn = document.getElementById('mic-btn');
-const leaveBtn = document.getElementById('leave-btn');
-
-// Status Badge
-const statusBadge = document.createElement('div');
-statusBadge.style.cssText = "font-size: 12px; color: #facc15; margin-bottom: 10px; font-weight: bold;";
-roomScreen.insertBefore(statusBadge, document.querySelector('.room-info'));
-
-// Seat Button
-const seatBtn = document.createElement('button');
-seatBtn.className = 'btn secondary';
-seatBtn.style.marginBottom = '10px';
-roomScreen.insertBefore(seatBtn, document.querySelector('.controls'));
-
-// Get Microphone Access
-async function getAudioStream() {
-    try {
-        myStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        return true;
-    } catch (err) {
-        alert("Please allow Microphone permission!");
-        return false;
+// Auto-check if already logged in
+window.onload = function() {
+    if (currentUser) {
+        enterPartyRoom();
     }
+};
+
+// --- NAVIGATION BETWEEN LOGIN OPTIONS ---
+function showForm(formId) {
+    document.getElementById('login-options').classList.add('hidden');
+    document.getElementById('id-form').classList.add('hidden');
+    document.getElementById('email-form').classList.add('hidden');
+    document.getElementById('phone-form').classList.add('hidden');
+    document.getElementById(formId).classList.remove('hidden');
 }
 
-function generateRoomId() {
-    return Math.floor(1000 + Math.random() * 9000).toString();
+function backToOptions() {
+    document.getElementById('id-form').classList.add('hidden');
+    document.getElementById('email-form').classList.add('hidden');
+    document.getElementById('phone-form').classList.add('hidden');
+    document.getElementById('login-options').classList.remove('hidden');
 }
 
-function getSeatedCount() {
-    let count = isSeated ? 1 : 0;
-    Object.values(memberInfo).forEach(m => {
-        if (m.isSeated) count++;
-    });
-    return count;
+// --- GENERATE UNIQUE FIXED 8-DIGIT ID ---
+function generateUnique8DigitID() {
+    let newId;
+    let exists = true;
+    while (exists) {
+        newId = Math.floor(10000000 + Math.random() * 90000000).toString();
+        exists = usersDB.some(u => u.mpId === newId);
+    }
+    return newId;
 }
 
-function updateParticipantsUI() {
-    const seatedCount = getSeatedCount();
-    const totalRoomMembers = Object.keys(memberInfo).length + 1;
+// --- 1. LOGIN WITH 8-DIGIT MIDPARTY ID ---
+function loginWithID() {
+    const idInput = document.getElementById('login-mp-id').value.trim();
+    const passInput = document.getElementById('login-mp-pass').value.trim();
 
-    participantsList.innerHTML = `
-        <div style="grid-column: 1 / -1; color: #38bdf8; font-weight: bold; margin-bottom: 5px;">
-            💺 Seats: ${seatedCount} / ${MAX_SEATS} &nbsp;|&nbsp; 👥 Room: ${totalRoomMembers}
-        </div>
-    `;
-
-    if (isSeated) addMemberCard(`${myName} (You)`);
-    Object.keys(memberInfo).forEach(id => {
-        if (memberInfo[id].isSeated) addMemberCard(memberInfo[id].name);
-    });
-
-    const audienceList = [];
-    if (!isSeated) audienceList.push(`${myName} (You)`);
-    Object.keys(memberInfo).forEach(id => {
-        if (!memberInfo[id].isSeated) audienceList.push(memberInfo[id].name);
-    });
-
-    if (audienceList.length > 0) {
-        const audDiv = document.createElement('div');
-        audDiv.style.cssText = "grid-column: 1 / -1; background: #0f172a; padding: 10px; border-radius: 10px; font-size: 13px; color: #94a3b8; text-align: left; margin-top: 5px;";
-        audDiv.innerHTML = `<strong>👀 Audience:</strong> ${audienceList.join(', ')}`;
-        participantsList.appendChild(audDiv);
+    if (idInput.length !== 8 || !passInput) {
+        alert("Please enter your valid 8-Digit MidParty ID and Password.");
+        return;
     }
 
-    if (isSeated) {
-        seatBtn.innerText = "🚶 Leave Seat";
-        micBtn.style.display = "block";
+    const user = usersDB.find(u => u.mpId === idInput && u.password === passInput);
+    if (user) {
+        currentUser = user;
+        localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
+        enterPartyRoom();
     } else {
-        seatBtn.innerText = seatedCount >= MAX_SEATS ? "🚫 Seats Full (35/35)" : "🪑 Take Seat";
-        micBtn.style.display = "none";
+        alert("Invalid 8-Digit ID or Password!");
     }
 }
 
-function addMemberCard(name) {
-    const div = document.createElement('div');
-    div.className = 'player-card active';
-    div.innerText = `🎙️ ${name}`;
-    participantsList.appendChild(div);
-}
+// --- 2. LOGIN OR CREATE ACCOUNT WITH EMAIL ---
+function loginWithEmail() {
+    const name = document.getElementById('email-name').value.trim() || "User";
+    const email = document.getElementById('user-email').value.trim().toLowerCase();
+    const pass = document.getElementById('email-pass').value.trim();
 
-function broadcastStatus() {
-    Object.values(peers).forEach(conn => {
-        if (conn.open) {
-            conn.send({ type: 'status', name: myName, isSeated: isSeated });
-        }
-    });
-    updateParticipantsUI();
-}
+    if (!email || !pass) {
+        alert("Please enter Email and Password.");
+        return;
+    }
 
-function setupDataConnection(conn) {
-    peers[conn.peer] = conn;
-
-    conn.on('open', () => {
-        statusBadge.innerText = "🟢 Connected to Room";
-        statusBadge.style.color = "#4ade80";
-        conn.send({
-            type: 'sync',
-            name: myName,
-            isSeated: isSeated,
-            knownPeers: Object.keys(peers)
-        });
-    });
-
-    conn.on('data', (data) => {
-        if (data.type === 'sync') {
-            memberInfo[conn.peer] = { name: data.name, isSeated: data.isSeated };
-            updateParticipantsUI();
-
-            if (data.knownPeers) {
-                data.knownPeers.forEach(pId => {
-                    if (pId !== peer.id && !peers[pId]) {
-                        const newConn = peer.connect(pId);
-                        setupDataConnection(newConn);
-                    }
-                });
-            }
-
-            if (isSeated && myStream && !calls[conn.peer]) {
-                const call = peer.call(conn.peer, myStream);
-                calls[conn.peer] = call;
-            }
-        } else if (data.type === 'status') {
-            memberInfo[conn.peer] = { name: data.name, isSeated: data.isSeated };
-            updateParticipantsUI();
-        }
-    });
-
-    conn.on('close', () => {
-        delete peers[conn.peer];
-        delete memberInfo[conn.peer];
-        if (audioElements[conn.peer]) {
-            audioElements[conn.peer].remove();
-            delete audioElements[conn.peer];
-        }
-        updateParticipantsUI();
-    });
-}
-
-function setupPeerEvents() {
-    peer.on('connection', (conn) => {
-        setupDataConnection(conn);
-    });
-
-    peer.on('call', (call) => {
-        call.answer(isSeated ? myStream : null);
-        call.on('stream', (remoteStream) => {
-            if (!audioElements[call.peer]) {
-                const audio = document.createElement('audio');
-                audio.srcObject = remoteStream;
-                audio.autoplay = true;
-                document.body.appendChild(audio);
-                audioElements[call.peer] = audio;
-            }
-        });
-    });
-}
-
-// Seat Toggle
-seatBtn.addEventListener('click', async () => {
-    if (!isSeated) {
-        if (getSeatedCount() >= MAX_SEATS) {
-            alert("All 35 seats are full! You can stay in the room as audience.");
+    let user = usersDB.find(u => u.email === email);
+    if (user) {
+        if (user.password === pass) {
+            currentUser = user;
+        } else {
+            alert("Wrong password for this Email!");
             return;
         }
-        if (!myStream) {
-            const ok = await getAudioStream();
-            if (!ok) return;
-        }
-        isSeated = true;
-        isMicOn = true;
-        myStream.getAudioTracks()[0].enabled = true;
-        micBtn.innerText = "🎤 Mic ON";
-        micBtn.className = "btn mic-on";
-
-        Object.keys(peers).forEach(pId => {
-            const call = peer.call(pId, myStream);
-            calls[pId] = call;
-        });
     } else {
-        isSeated = false;
-        if (myStream) myStream.getAudioTracks()[0].enabled = false;
-        Object.values(calls).forEach(c => c.close());
-        for (let k in calls) delete calls[k];
+        // Create New Account with Fixed 8-Digit ID
+        const fixedId = generateUnique8DigitID();
+        user = { mpId: fixedId, name: name, email: email, phone: "", password: pass };
+        usersDB.push(user);
+        localStorage.setItem('midparty_users', JSON.stringify(usersDB));
+        currentUser = user;
+        alert(`🎉 Account Created!\nYour Fixed 8-Digit MidParty ID is: ${fixedId}\nSave this ID to login anytime!`);
     }
-    broadcastStatus();
-});
 
-// Create New Room
-createBtn.addEventListener('click', async () => {
-    createBtn.innerText = "⏳ Creating Room...";
-    createBtn.disabled = true;
+    localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
+    enterPartyRoom();
+}
 
-    myName = usernameInput.value.trim() || "Host";
-    if (!(await getAudioStream())) {
-        createBtn.innerText = "➕ Create New Room";
-        createBtn.disabled = false;
+// --- 3. LOGIN OR CREATE ACCOUNT WITH PHONE ---
+function loginWithPhone() {
+    const name = document.getElementById('phone-name').value.trim() || "User";
+    const phone = document.getElementById('user-phone').value.trim();
+    const pass = document.getElementById('phone-pass').value.trim();
+
+    if (phone.length < 10 || !pass) {
+        alert("Please enter a valid 10-digit Phone Number and Password.");
         return;
     }
 
-    isSeated = true;
-    roomId = generateRoomId();
-
-    homeScreen.classList.add('hidden');
-    roomScreen.classList.remove('hidden');
-    displayRoomId.innerText = roomId;
-    statusBadge.innerText = "🟡 Connecting Server...";
-    updateParticipantsUI();
-
-    peer = new Peer(`midparty-v1-${roomId}`, {
-        config: {
-            iceServers: [
-                { urls: 'stun:://google.com' },
-                { urls: 'stun:://google.com' }
-            ]
+    let user = usersDB.find(u => u.phone === phone);
+    if (user) {
+        if (user.password === pass) {
+            currentUser = user;
+        } else {
+            alert("Wrong password for this Phone Number!");
+            return;
         }
-    });
+    } else {
+        // Create New Account with Fixed 8-Digit ID
+        const fixedId = generateUnique8DigitID();
+        user = { mpId: fixedId, name: name, email: "", phone: phone, password: pass };
+        usersDB.push(user);
+        localStorage.setItem('midparty_users', JSON.stringify(usersDB));
+        currentUser = user;
+        alert(`🎉 Account Created!\nYour Fixed 8-Digit MidParty ID is: ${fixedId}\nSave this ID to login anytime!`);
+    }
 
-    setupPeerEvents();
+    localStorage.setItem('midparty_current_user', JSON.stringify(currentUser));
+    enterPartyRoom();
+}
 
-    peer.on('open', () => {
-        statusBadge.innerText = "🟢 Room Live & Ready";
-        statusBadge.style.color = "#4ade80";
-    });
+// --- ENTER 35-SEAT PARTY ROOM ---
+function enterPartyRoom() {
+    document.getElementById('auth-screen').classList.add('hidden');
+    document.getElementById('party-room').classList.remove('hidden');
+    document.getElementById('user-badge').innerText = `ID: ${currentUser.mpId}`;
+    renderSeats();
+    addChatMessage(`✨ ${currentUser.name} (ID: ${currentUser.mpId}) joined the room!`, "system");
+}
 
-    peer.on('error', (err) => {
-        statusBadge.innerText = "🔴 Server Error: " + err.type;
-        statusBadge.style.color = "#f87171";
-    });
-});
+function logoutUser() {
+    if (isMicOn) toggleMic();
+    localStorage.removeItem('midparty_current_user');
+    currentUser = null;
+    mySeatIndex = -1;
+    seatsData = Array(35).fill(null);
+    document.getElementById('party-room').classList.add('hidden');
+    document.getElementById('auth-screen').classList.remove('hidden');
+    backToOptions();
+}
 
-// Join Existing Room
-joinBtn.addEventListener('click', async () => {
-    myName = usernameInput.value.trim() || "Member";
-    roomId = roomInput.value.trim();
-    if (roomId.length !== 4) {
-        alert("Please enter a valid 4-Digit Room ID!");
+// --- RENDER 35 SEATS ---
+function renderSeats() {
+    const grid = document.getElementById('seats-grid');
+    grid.innerHTML = '';
+
+    for (let i = 0; i < 35; i++) {
+        const seatDiv = document.createElement('div');
+        const occupant = seatsData[i];
+        seatDiv.className = 'seat' + (occupant ? ' occupied' : '') + (occupant && isMicOn && i === mySeatIndex ? ' speaking' : '');
+        seatDiv.onclick = () => handleSeatClick(i);
+
+        seatDiv.innerHTML = `
+            <div class="seat-avatar">${occupant ? '😎' : '💺'}</div>
+            <div class="seat-name">${occupant ? occupant.name : 'Seat ' + (i + 1)}</div>
+        `;
+        grid.appendChild(seatDiv);
+    }
+}
+
+function handleSeatClick(index) {
+    if (seatsData[index] && seatsData[index].mpId !== currentUser.mpId) {
+        alert("This seat is already occupied!");
         return;
     }
 
-    joinBtn.innerText = "⏳ Joining...";
-    joinBtn.disabled = true;
+    if (mySeatIndex === index) {
+        // Leave seat
+        seatsData[index] = null;
+        mySeatIndex = -1;
+        if (isMicOn) toggleMic();
+        addChatMessage(`${currentUser.name} left Seat ${index + 1}.`, "system");
+    } else {
+        // Move to new seat
+        if (mySeatIndex !== -1) seatsData[mySeatIndex] = null;
+        seatsData[index] = currentUser;
+        mySeatIndex = index;
+        addChatMessage(`${currentUser.name} sat on Seat ${index + 1}.`, "system");
+    }
+    renderSeats();
+}
 
-    homeScreen.classList.add('hidden');
-    roomScreen.classList.remove('hidden');
-    displayRoomId.innerText = roomId;
-    statusBadge.innerText = "🟡 Joining Room...";
-    updateParticipantsUI();
+// --- MICROPHONE PERMISSION & TOGGLE ---
+async function toggleMic() {
+    if (mySeatIndex === -1) {
+        alert("Please tap a seat first to sit down before turning on your Mic!");
+        return;
+    }
 
-    peer = new Peer({
-        config: {
-            iceServers: [
-                { urls: 'stun:://google.com' },
-                { urls: 'stun:://google.com' }
-            ]
+    const micBtn = document.getElementById('mic-btn');
+    if (!isMicOn) {
+        try {
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            isMicOn = true;
+            micBtn.innerText = "🎙️ Mic On";
+            micBtn.className = "control-btn mic-on";
+        } catch (err) {
+            alert("Microphone permission denied! Please allow mic access in Android settings.");
         }
-    });
+    } else {
+        if (micStream) {
+            micStream.getTracks().forEach(track => track.stop());
+        }
+        isMicOn = false;
+        micBtn.innerText = "🎤 Mic Off";
+        micBtn.className = "control-btn mic-off";
+    }
+    renderSeats();
+}
 
-    setupPeerEvents();
+// --- CHAT, GIFT & MUSIC ---
+function sendMessage() {
+    const input = document.getElementById('chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+    addChatMessage(`${currentUser.name}: ${text}`);
+    input.value = '';
+}
 
-    peer.on('open', () => {
-        const hostPeerId = `midparty-v1-${roomId}`;
-        const conn = peer.connect(hostPeerId);
-        setupDataConnection(conn);
-    });
+function sendGift() {
+    addChatMessage(`🎁 ${currentUser.name} sent a Super Rocket Gift to the room! 🚀`, "gift");
+}
 
-    peer.on('error', (err) => {
-        statusBadge.innerText = "🔴 Room not found (" + err.type + ")";
-        statusBadge.style.color = "#f87171";
-    });
-});
+function toggleMusic() {
+    addChatMessage(`🎵 Background Party Music toggled by ${currentUser.name}.`, "system");
+}
 
-// Mic Mute / Unmute
-micBtn.addEventListener('click', () => {
-    if (!myStream || !isSeated) return;
-    isMicOn = !isMicOn;
-    myStream.getAudioTracks()[0].enabled = isMicOn;
-    micBtn.innerText = isMicOn ? "🎤 Mic ON" : "🔇 Mic OFF";
-    micBtn.className = isMicOn ? "btn mic-on" : "btn mic-off";
-});
-
-// Copy Room ID
-copyBtn.addEventListener('click', () => {
-    navigator.clipboard.writeText(displayRoomId.innerText);
-    copyBtn.innerText = "Copied!";
-    setTimeout(() => copyBtn.innerText = "Copy", 2000);
-});
-
-// Leave Room
-leaveBtn.addEventListener('click', () => {
-    location.reload();
-});
+function addChatMessage(msg, type = "") {
+    const chatBox = document.getElementById('chat-box');
+    const div = document.createElement('div');
+    div.className = 'chat-msg ' + type;
+    div.innerText = msg;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+}

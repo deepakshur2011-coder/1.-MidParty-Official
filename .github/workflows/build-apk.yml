@@ -24,29 +24,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Assets (Fallback)
+      - name: Prepare Web Assets for Fast Loading
         run: |
           mkdir -p www
           cp index.html www/
           cp app.js www/
           cp logo.png www/
 
-      - name: Initialize Capacitor Android Project with Live Auto-Update
+      - name: Initialize Capacitor Android Project
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "MidParty-Official" "com.midparty.official" --web-dir=www
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.midparty.official",
-            "appName": "MidParty-Official",
-            "webDir": "www",
-            "server": {
-              "url": "https://github.io",
-              "cleartext": true
-            }
-          }
-          EOF
           npx cap add android
 
       - name: Set Custom APK Icon from logo.png

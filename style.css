@@ -17,7 +17,105 @@ body {
     display: none !important;
 }
 
-/* --- WELCOME & LOOP ANIMATION SCREEN --- */
+.network-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: #ff3b30;
+    color: white;
+    text-align: center;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: bold;
+    z-index: 9999;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+}
+
+.network-banner.slow {
+    background: #ff9500;
+    color: #000;
+}
+
+.overlay-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(13, 14, 21, 0.88);
+    backdrop-filter: blur(5px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9998;
+    padding: 20px;
+}
+
+.spinner {
+    width: 45px;
+    height: 45px;
+    border: 4px solid #25283d;
+    border-top: 4px solid #00f5d4;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 12px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+#loading-text {
+    font-size: 14px;
+    color: #00f5d4;
+    font-weight: 600;
+}
+
+.update-card {
+    background: #181a27;
+    border: 2px solid #00f5d4;
+    border-radius: 20px;
+    padding: 25px 20px;
+    max-width: 320px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 245, 212, 0.25);
+}
+
+.update-icon { font-size: 40px; margin-bottom: 10px; }
+.update-card h2 { font-size: 20px; color: #fff; margin-bottom: 8px; }
+.update-card p { font-size: 13px; color: #a0a5c0; margin-bottom: 20px; line-height: 1.4; }
+
+.update-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-update-now {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: #00f5d4;
+    color: #0d0e15;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.btn-next-time {
+    flex: 1;
+    padding: 12px;
+    border: 1px solid #2e324d;
+    border-radius: 12px;
+    background: #23263a;
+    color: #ccc;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .auth-container {
     height: 100vh;
     display: flex;
@@ -28,12 +126,8 @@ body {
     background: radial-gradient(circle at top, #1f1635 0%, #0d0e15 80%);
 }
 
-.welcome-stage {
-    text-align: center;
-    margin-top: 20px;
-}
+.welcome-stage { text-align: center; margin-top: 20px; }
 
-/* Animated Toy Mascot (2.5s Continuous Loop) */
 .toy-mascot {
     position: relative;
     width: 110px;
@@ -76,12 +170,7 @@ body {
     box-shadow: 0 5px 15px rgba(108, 99, 255, 0.5);
 }
 
-.toy-eyes {
-    display: flex;
-    gap: 18px;
-    margin-bottom: 6px;
-}
-
+.toy-eyes { display: flex; gap: 18px; margin-bottom: 6px; }
 .eye {
     width: 12px;
     height: 12px;
@@ -109,10 +198,7 @@ body {
     border: 2px solid #6c63ff;
 }
 
-.toy-heart {
-    font-size: 18px;
-    animation: pulseHeart 1.25s infinite;
-}
+.toy-heart { font-size: 18px; animation: pulseHeart 1.25s infinite; }
 
 .toy-arm.right-arm {
     position: absolute;
@@ -148,26 +234,17 @@ body {
 .welcome-title {
     font-size: 26px;
     font-weight: 800;
-    letter-spacing: 0.5px;
     animation: glowText 2.5s infinite alternate;
 }
 
-.welcome-title span {
-    color: #00f5d4;
-}
-
-.welcome-subtitle {
-    font-size: 13px;
-    color: #a0a5c0;
-    margin-top: 5px;
-}
+.welcome-title span { color: #00f5d4; }
+.welcome-subtitle { font-size: 13px; color: #a0a5c0; margin-top: 5px; }
 
 @keyframes glowText {
     from { text-shadow: 0 0 5px rgba(0, 245, 212, 0.2); }
     to { text-shadow: 0 0 18px rgba(0, 245, 212, 0.8); }
 }
 
-/* --- LOGIN BUTTONS & FORMS --- */
 .login-box, .login-form {
     width: 100%;
     max-width: 360px;
@@ -185,20 +262,13 @@ body {
     font-weight: 700;
     color: white;
     cursor: pointer;
-    transition: transform 0.2s;
 }
 
-.auth-btn:active { transform: scale(0.97); }
 .id-btn { background: linear-gradient(90deg, #ff477e, #ff7096); }
 .email-btn { background: linear-gradient(90deg, #6c63ff, #8a84ff); }
 .phone-btn { background: linear-gradient(90deg, #00b4d8, #0077b6); }
 
-.login-form h3 {
-    text-align: center;
-    color: #00f5d4;
-    margin-bottom: 5px;
-}
-
+.login-form h3 { text-align: center; color: #00f5d4; margin-bottom: 5px; }
 .login-form input {
     padding: 13px;
     border-radius: 12px;
@@ -229,14 +299,7 @@ body {
     cursor: pointer;
 }
 
-/* --- 35-SEAT PARTY ROOM --- */
-.room-container {
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    background: #0d0e15;
-}
-
+.room-container { height: 100vh; display: flex; flex-direction: column; background: #0d0e15; }
 .room-header {
     display: flex;
     justify-content: space-between;
@@ -266,18 +329,8 @@ body {
     margin-left: 5px;
 }
 
-/* 35 Seats Grid (5 Columns x 7 Rows) */
-.seats-wrapper {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px;
-}
-
-.seats-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-}
+.seats-wrapper { flex: 1; overflow-y: auto; padding: 10px; }
+.seats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 
 .seat {
     background: #181a27;
@@ -291,16 +344,8 @@ body {
     cursor: pointer;
 }
 
-.seat.occupied {
-    border-color: #00f5d4;
-    background: #1a2634;
-}
-
-.seat.speaking {
-    box-shadow: 0 0 10px #00f5d4;
-    border-color: #ff477e;
-}
-
+.seat.occupied { border-color: #00f5d4; background: #1a2634; }
+.seat.speaking { box-shadow: 0 0 10px #00f5d4; border-color: #ff477e; }
 .seat-avatar {
     width: 36px;
     height: 36px;
@@ -322,7 +367,6 @@ body {
     max-width: 55px;
 }
 
-/* Live Chat Box */
 .chat-box {
     height: 110px;
     background: #131520;
@@ -339,14 +383,7 @@ body {
 .chat-msg.system { color: #00f5d4; font-weight: 600; }
 .chat-msg.gift { color: #ff477e; font-weight: bold; }
 
-/* Bottom Controls */
-.room-footer {
-    display: flex;
-    gap: 6px;
-    padding: 10px;
-    background: #161824;
-}
-
+.room-footer { display: flex; gap: 6px; padding: 10px; background: #161824; }
 .room-footer input {
     flex: 1;
     background: #23263a;

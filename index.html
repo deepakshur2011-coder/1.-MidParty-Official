@@ -8,10 +8,12 @@
 </head>
 <body>
     <div id="network-banner" class="network-banner hidden">⚠️ No Internet Connection!</div>
+
     <div id="loading-overlay" class="overlay-screen hidden">
         <div class="spinner"></div>
         <p id="loading-text">Connecting to MidParty...</p>
     </div>
+
     <div id="update-modal" class="overlay-screen hidden">
         <div class="update-card">
             <div class="update-icon">🚀</div>
@@ -23,32 +25,32 @@
             </div>
         </div>
     </div>
-    <div id="auth-screen" class="auth-container">
+     <div id="auth-screen" class="auth-container">
         <div class="welcome-stage">
             <div class="toy-mascot">
                 <div class="toy-antenna"></div>
-                <div class="toy-head">
-                    <div class="toy-eyes"><span class="eye left"></span><span class="eye right"></span></div>
-                    <div class="toy-mouth"></div>
-                </div>
+                <div class="toy-head"><div class="toy-eyes"><div class="eye"></div><div class="eye"></div></div><div class="toy-mouth"></div></div>
                 <div class="toy-body"><div class="toy-heart">❤️</div></div>
-                <div class="toy-arm right-arm waving">👋</div>
+                <div class="toy-arm right-arm">👋</div>
             </div>
             <h1 class="welcome-title">Welcome to <span>MidParty</span></h1>
             <p class="welcome-subtitle">35-Seat Live Voice Party Room</p>
         </div>
+
         <div id="login-options" class="login-box">
             <button class="auth-btn id-btn" onclick="showForm('id-form')">🆔 MidParty Account Login</button>
             <button class="auth-btn email-btn" onclick="showForm('email-form')">✉️ Email Login / Sign Up</button>
             <button class="auth-btn phone-btn" onclick="showForm('phone-form')">📱 Phone Number Login</button>
         </div>
+
         <div id="id-form" class="login-form hidden">
             <h3>MidParty ID Login</h3>
-            <input type="number" id="login-mp-id" placeholder="Enter 8-Digit MidParty ID" maxlength="8">
+            <input type="number" id="login-mp-id" placeholder="Enter 8-Digit MidParty ID">
             <input type="password" id="login-mp-pass" placeholder="Enter Password">
             <button class="submit-btn" onclick="loginWithID()">Enter Party Room</button>
             <button class="back-btn" onclick="backToOptions()">← Back</button>
         </div>
+
         <div id="email-form" class="login-form hidden">
             <h3>Email Login / Create Account</h3>
             <input type="text" id="email-name" placeholder="Your Nickname">
@@ -57,25 +59,24 @@
             <button class="submit-btn" onclick="loginWithEmail()">Continue</button>
             <button class="back-btn" onclick="backToOptions()">← Back</button>
         </div>
+
         <div id="phone-form" class="login-form hidden">
             <h3>Phone Login / Create Account</h3>
             <input type="text" id="phone-name" placeholder="Your Nickname">
-            <input type="tel" id="user-phone" placeholder="Enter 10-Digit Phone Number" maxlength="10">
+            <input type="tel" id="user-phone" placeholder="Enter Phone Number">
             <input type="password" id="phone-pass" placeholder="Create / Enter Password">
             <button class="submit-btn" onclick="loginWithPhone()">Continue</button>
             <button class="back-btn" onclick="backToOptions()">← Back</button>
         </div>
     </div>
+
     <div id="party-room" class="room-container hidden">
         <header class="room-header">
             <div class="room-info"><h2>🔥 MidParty Official</h2><span id="user-badge" class="id-badge">ID: --------</span></div>
-            <div class="header-controls">
-                <button id="music-btn" class="icon-btn" onclick="toggleMusic()">🎵</button>
-                <button class="icon-btn logout-btn" onclick="logoutUser()">🚪</button>
-            </div>
+            <div><button class="icon-btn" onclick="toggleMusic()">🎵</button><button class="icon-btn" onclick="logoutUser()">🚪</button></div>
         </header>
-        <main class="seats-wrapper"><div id="seats-grid" class="seats-grid"></div></main>
-        <div id="chat-box" class="chat-box"><div class="chat-msg system">🎉 Welcome to MidParty! Tap any seat to join.</div></div>
+        <div class="seats-wrapper"><div id="seats-grid" class="seats-grid"></div></div>
+        <div id="chat-box" class="chat-box"></div>
         <footer class="room-footer">
             <button id="mic-btn" class="control-btn mic-off" onclick="toggleMic()">🎤 Mic Off</button>
             <input type="text" id="chat-input" placeholder="Say something...">
@@ -83,13 +84,6 @@
             <button class="control-btn gift-btn" onclick="sendGift()">🎁</button>
         </footer>
     </div>
-    <script>
-        const cachedCss = localStorage.getItem('midparty_cached_css');
-        const cachedJs = localStorage.getItem('midparty_cached_js');
-        if (cachedCss) { const s = document.createElement('style'); s.innerHTML = cachedCss; document.head.appendChild(s); }
-        const sc = document.createElement('script');
-        if (cachedJs) { sc.innerHTML = cachedJs; } else { sc.src = 'app.js'; }
-        document.body.appendChild(sc);
-    </script>
+    <script src="app.js"></script>
 </body>
 </html>

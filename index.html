@@ -2,47 +2,113 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MidParty-Official v1.1</title>
-    <link rel="icon" type="image/png" href="logo.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MidParty Official</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <img src="logo.png" alt="MidParty Logo" style="width: 85px; height: 85px; border-radius: 20px; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);">
-            <h1>MidParty-Official</h1>
-            <span class="version">v1.1 • 35-Seat Party Voice Chat</span>
-        </header>
 
-        <!-- Home Screen -->
-        <div id="home-screen" class="card">
-            <input type="text" id="username" placeholder="Enter Your Name" maxlength="15">
-            <button id="create-btn" class="btn primary">➕ Create New Room</button>
-            
-            <div class="divider">OR</div>
-            
-            <input type="text" id="room-input" placeholder="Enter 4-Digit Room ID" maxlength="4">
-            <button id="join-btn" class="btn secondary">🚀 Join Room</button>
+    <!-- 1. WELCOME & LOGIN SCREEN (LOOP ANIMATION) -->
+    <div id="auth-screen" class="auth-container">
+        <div class="welcome-stage">
+            <!-- Animated Cute Robot/Toy Mascot -->
+            <div class="toy-mascot">
+                <div class="toy-antenna"></div>
+                <div class="toy-head">
+                    <div class="toy-eyes">
+                        <span class="eye left"></span>
+                        <span class="eye right"></span>
+                    </div>
+                    <div class="toy-mouth"></div>
+                </div>
+                <div class="toy-body">
+                    <div class="toy-heart">❤️</div>
+                </div>
+                <div class="toy-arm left-arm"></div>
+                <div class="toy-arm right-arm waving">👋</div>
+            </div>
+            <h1 class="welcome-title">Welcome to <span>MidParty</span></h1>
+            <p class="welcome-subtitle">35-Seat Live Voice Party Room</p>
         </div>
 
-        <!-- Room Screen -->
-        <div id="room-screen" class="card hidden">
-            <div class="room-info">
-                <p>Room ID: <strong id="display-room-id">----</strong></p>
-                <button id="copy-btn" class="small-btn">Copy</button>
-            </div>
-            
-            <div id="participants-list" class="participants"></div>
+        <!-- 3 Login Options -->
+        <div id="login-options" class="login-box">
+            <button class="auth-btn id-btn" onclick="showForm('id-form')">
+                🆔 MidParty Account Login
+            </button>
+            <button class="auth-btn email-btn" onclick="showForm('email-form')">
+                ✉️ Email Login / Sign Up
+            </button>
+            <button class="auth-btn phone-btn" onclick="showForm('phone-form')">
+                📱 Phone Number Login
+            </button>
+        </div>
 
-            <div class="controls">
-                <button id="mic-btn" class="btn mic-on">🎤 Mic ON</button>
-                <button id="leave-btn" class="btn danger">❌ Leave</button>
-            </div>
+        <!-- Form 1: 8-Digit MidParty ID Login -->
+        <div id="id-form" class="login-form hidden">
+            <h3>MidParty ID Login</h3>
+            <input type="number" id="login-mp-id" placeholder="Enter 8-Digit MidParty ID" maxlength="8">
+            <input type="password" id="login-mp-pass" placeholder="Enter Password">
+            <button class="submit-btn" onclick="loginWithID()">Enter Party Room</button>
+            <button class="back-btn" onclick="backToOptions()">← Back</button>
+        </div>
+
+        <!-- Form 2: Email Login / Register -->
+        <div id="email-form" class="login-form hidden">
+            <h3>Email Login / Create Account</h3>
+            <input type="text" id="email-name" placeholder="Your Nickname (For New Account)">
+            <input type="email" id="user-email" placeholder="Enter Email Address">
+            <input type="password" id="email-pass" placeholder="Create / Enter Password">
+            <button class="submit-btn" onclick="loginWithEmail()">Continue</button>
+            <button class="back-btn" onclick="backToOptions()">← Back</button>
+        </div>
+
+        <!-- Form 3: Phone Login / Register -->
+        <div id="phone-form" class="login-form hidden">
+            <h3>Phone Login / Create Account</h3>
+            <input type="text" id="phone-name" placeholder="Your Nickname (For New Account)">
+            <input type="tel" id="user-phone" placeholder="Enter 10-Digit Phone Number" maxlength="10">
+            <input type="password" id="phone-pass" placeholder="Create / Enter Password">
+            <button class="submit-btn" onclick="loginWithPhone()">Continue</button>
+            <button class="back-btn" onclick="backToOptions()">← Back</button>
         </div>
     </div>
 
-    <script src="https://unpkg.com"></script>
+    <!-- 2. MAIN 35-SEAT PARTY ROOM SCREEN -->
+    <div id="party-room" class="room-container hidden">
+        <!-- Top Header -->
+        <header class="room-header">
+            <div class="room-info">
+                <h2>🔥 MidParty Official</h2>
+                <span id="user-badge" class="id-badge">ID: --------</span>
+            </div>
+            <div class="header-controls">
+                <button id="music-btn" class="icon-btn" onclick="toggleMusic()">🎵</button>
+                <button class="icon-btn logout-btn" onclick="logoutUser()">🚪</button>
+            </div>
+        </header>
+
+        <!-- 35 Seats Grid -->
+        <main class="seats-wrapper">
+            <div id="seats-grid" class="seats-grid">
+                <!-- 35 Seats will be generated by JS -->
+            </div>
+        </main>
+
+        <!-- Live Chat Display -->
+        <div id="chat-box" class="chat-box">
+            <div class="chat-msg system">🎉 Welcome to MidParty! Tap any empty seat to join voice chat.</div>
+        </div>
+
+        <!-- Bottom Controls (Mic, Chat, Gift) -->
+        <footer class="room-footer">
+            <button id="mic-btn" class="control-btn mic-off" onclick="toggleMic()">🎤 Mic Off</button>
+            <input type="text" id="chat-input" placeholder="Say something...">
+            <button class="control-btn send-btn" onclick="sendMessage()">➤</button>
+            <button class="control-btn gift-btn" onclick="sendGift()">🎁</button>
+        </footer>
+    </div>
+
     <script src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 const CURRENT_APP_VERSION = "1.5";
-const RAW_BASE_URL = "https://jsdelivr.net";
+const RAW_BASE_URL = "https://githubusercontent.com";
 
 const savedCss = localStorage.getItem('midparty_cached_css');
 const savedJs = localStorage.getItem('midparty_cached_js');
@@ -25,7 +25,7 @@ window.onload = function() {
     checkForInAppUpdates();
     if (currentUser) enterPartyRoom();
 };
-async function checkRealNet() {
+ async function checkRealNet() {
     const c = new AbortController();
     const id = setTimeout(() => c.abort(), 5000);
     try {
@@ -72,13 +72,16 @@ async function checkForInAppUpdates() {
     const savedVer = localStorage.getItem('midparty_installed_version') || CURRENT_APP_VERSION;
     try {
         const res = await fetch(`${RAW_BASE_URL}/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) { alert("Error: HTTP " + res.status); return; }
         const data = await res.json();
         if (data.version && data.version !== savedVer) {
             window.latestRemoteVersion = data.version;
             document.getElementById('update-msg').innerText = data.message || "New update ready!";
             document.getElementById('update-modal').classList.remove('hidden');
         }
-    } catch (e) {}
+    } catch (e) {
+        alert("Error: " + e.message);
+    }
 }
 
 async function applyInAppUpdate() {
@@ -96,7 +99,7 @@ async function applyInAppUpdate() {
         alert("✅ Update Completed!");
         location.reload();
     } catch (err) {
-        alert("⚠️ Update failed! Check internet.");
+        alert("⚠️ Update failed!");
     }
 }
 

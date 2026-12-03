@@ -22,7 +22,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Prepare Web Assets (Fallback)
         run: |
@@ -34,7 +34,7 @@ jobs:
       - name: Initialize Capacitor Android Project with Live Auto-Update
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "MidParty-Official" "com.midparty.official" --web-dir=www
           cat << 'EOF' > capacitor.config.json
           {

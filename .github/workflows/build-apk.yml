@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,50 +18,58 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java
+      - name: Setup Java JDK
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Initialize Capacitor App
+      - name: Prepare Web Assets (Fallback)
         run: |
           mkdir -p www
-          cp index.html style.css app.js www/ || true
-          npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "MidParty-Official" "com.midparty.official" --web-dir="www"
+          cp index.html www/
+          cp app.js www/
+          cp logo.png www/
 
-      - name: Configure Live Auto-Update & Permissions
+      - name: Initialize Capacitor Android Project with Live Auto-Update
         run: |
-          node -e '
-            const fs = require("fs");
-            const config = {
-              appId: "com.midparty.official",
-              appName: "MidParty-Official",
-              webDir: "www",
-              server: {
-                url: "https://deepakshur2011-coder.github.io/1.-MidParty-Official/",
-                cleartext: true
-              }
-            };
-            fs.writeFileSync("capacitor.config.json", JSON.stringify(config, null, 2));
-          '
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "MidParty-Official" "com.midparty.official" --web-dir=www
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.midparty.official",
+            "appName": "MidParty-Official",
+            "webDir": "www",
+            "server": {
+              "url": "https://github.io",
+              "cleartext": true
+            }
+          }
+          EOF
           npx cap add android
 
-      - name: Add Microphone Permission
+      - name: Set Custom APK Icon from logo.png
         run: |
-          sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          for dir in android/app/src/main/res/mipmap-*; do
+            if [ -d "$dir" ]; then
+              cp logo.png "$dir/ic_launcher.png"
+              cp logo.png "$dir/ic_launcher_round.png"
+              cp logo.png "$dir/ic_launcher_foreground.png"
+            fi
+          done
+
+      - name: Sync Capacitor Assets
+        run: npx cap sync android
 
       - name: Build Debug APK
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MidParty-Official-v1.0
+          name: MidParty-Official-v1.1
           path: android/app/build/outputs/apk/debug/app-debug.apk

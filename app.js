@@ -16,8 +16,10 @@ window.onload = function() {
     }
 };
 
+// --- 1. REAL-TIME NETWORK DETECTOR ---
 function initNetworkMonitor() {
     const banner = document.getElementById('network-banner');
+    if (!banner) return;
 
     function updateOnlineStatus() {
         if (!navigator.onLine) {
@@ -38,7 +40,7 @@ function initNetworkMonitor() {
 
     window.addEventListener('online', updateOnlineStatus);
     window.addEventListener('offline', updateOnlineStatus);
-    setInterval(updateOnlineStatus, 4000);
+    setInterval(updateOnlineStatus, 3000);
     updateOnlineStatus();
 }
 
@@ -47,24 +49,26 @@ function executeWithNetworkCheck(loadingMessage, callback) {
     const loaderText = document.getElementById('loading-text');
 
     if (!navigator.onLine) {
-        alert("⚠️ No Internet Connection! Please turn on Mobile Data or Wi-Fi to enter rooms or sit.");
+        alert("⚠️ No Internet Connection! Please turn on Mobile Data or Wi-Fi.");
         return;
     }
 
-    loaderText.innerText = loadingMessage;
-    loader.classList.remove('hidden');
-
-    let slowTimer = setTimeout(() => {
-        loaderText.innerText = "🐢 Net is slow... Please wait, still connecting...";
-    }, 3000);
+    if (loader && loaderText) {
+        loaderText.innerText = loadingMessage;
+        loader.classList.remove('hidden');
+    }
 
     setTimeout(() => {
-        clearTimeout(slowTimer);
-        loader.classList.add('hidden');
-        callback();
-    }, 900);
+        if (loader) loader.classList.add('hidden');
+        try {
+            callback();
+        } catch (err) {
+            console.error(err);
+        }
+    }, 600);
 }
 
+// --- 2. IN-APP UPDATE SYSTEM ---
 async function checkForInAppUpdates() {
     if (!navigator.onLine) return;
     const savedVer = localStorage.getItem('midparty_installed_version') || CURRENT_APP_VERSION;
@@ -76,8 +80,10 @@ async function checkForInAppUpdates() {
 
         if (data.version && data.version !== savedVer) {
             window.latestRemoteVersion = data.version;
-            document.getElementById('update-msg').innerText = data.message || "New features and improvements are ready!";
-            document.getElementById('update-modal').classList.remove('hidden');
+            const msgEl = document.getElementById('update-msg');
+            const modalEl = document.getElementById('update-modal');
+            if (msgEl) msgEl.innerText = data.message || "New features and improvements are ready!";
+            if (modalEl) modalEl.classList.remove('hidden');
         }
     } catch (e) {}
 }
@@ -100,6 +106,7 @@ function dismissUpdate() {
     document.getElementById('update-modal').classList.add('hidden');
 }
 
+// --- 3. LOGIN & 8-DIGIT ID SYSTEM ---
 function showForm(formId) {
     document.getElementById('login-options').classList.add('hidden');
     document.getElementById('id-form').classList.add('hidden');
@@ -210,12 +217,15 @@ function loginWithPhone() {
     });
 }
 
+// --- 4. PARTY ROOM, SEATS & CHAT (FIXED) ---
 function enterPartyRoom() {
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('party-room').classList.remove('hidden');
-    document.getElementById('user-badge').innerText = `ID: ${currentUser.mpId}`;
+    if (currentUser && currentUser.mpId) {
+        document.getElementById('user-badge').innerText = `ID: ${currentUser.mpId}`;
+    }
     renderSeats();
-    addChatMessage(`✨ ${currentUser.name} (ID: ${currentUser.mpId}) joined the room!`, "system");
+    addChatMessage(`✨ ${currentUser ? currentUser.name : 'User'} joined the room!`, "system");
 }
 
 function logoutUser() {
@@ -231,12 +241,15 @@ function logoutUser() {
 
 function renderSeats() {
     const grid = document.getElementById('seats-grid');
+    if (!grid) return;
     grid.innerHTML = '';
 
     for (let i = 0; i < 35; i++) {
         const seatDiv = document.createElement('div');
         const occupant = seatsData[i];
-        seatDiv.className = 'seat' + (occupant ? ' occupied' : '') + (occupant && isMicOn && i === mySeatIndex ? ' speaking' : '');
+        const isMine = occupant && currentUser && occupant.mpId === currentUser.mpId;
+
+        seatDiv.className = 'seat' + (occupant ? ' occupied' : '') + (isMine && isMicOn ? ' speaking' : '');
         seatDiv.onclick = () => handleSeatClick(i);
 
         seatDiv.innerHTML = `
@@ -248,6 +261,8 @@ function renderSeats() {
 }
 
 function handleSeatClick(index) {
+    if (!currentUser) return;
+
     if (seatsData[index] && seatsData[index].mpId !== currentUser.mpId) {
         alert("This seat is already occupied!");
         return;
@@ -256,16 +271,80 @@ function handleSeatClick(index) {
     executeWithNetworkCheck(`Connecting to Seat ${index + 1}...`, () => {
         if (mySeatIndex === index) {
             seatsData[index] = null;
-            mySeatIndex = -1;
-            if (isMicOn) toggleMic();
-            addChatMessage(`${currentUser.name} left Seat ${index + 1}.`, "system");
-        } else {
-            if (mySeatIndex !== -1) seatsData[mySeatIndex] = null;
-            seatsData[index] = currentUser;
-            mySeatIndex = index;
-            addChatMessage(`${currentUser.name} sat on Seat ${index + 1}.`, "system");
-        }
-        renderSeats();
-    });
+ mySeatIndex = -1;
+if (isMicOn) toggleMic();
+addChatMessage(${currentUser.name} left Seat ${index + 1}., "system");
+} else {
+if (mySeatIndex !== -1) {
+seatsData[mySeatIndex] = null;
 }
-
+seatsData[index] = { mpId: currentUser.mpId, name: currentUser.name };
+mySeatIndex = index;
+addChatMessage(${currentUser.name} sat on Seat ${index + 1}., "system");
+}
+renderSeats();
+});
+}
+async function toggleMic() {
+if (!navigator.onLine) {
+alert("⚠️ No Internet! Cannot turn on Voice Mic.");
+return;
+}
+if (mySeatIndex === -1) {
+alert("Please tap a seat first to sit down before turning on your Mic!");
+return;
+}
+const micBtn = document.getElementById('mic-btn');
+if (!isMicOn) {
+try {
+micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+isMicOn = true;
+micBtn.innerText = "🎙️ Mic On";
+micBtn.className = "control-btn mic-on";
+} catch (err) {
+alert("Microphone permission denied! Please allow mic access in Android settings.");
+}
+} else {
+if (micStream) {
+micStream.getTracks().forEach(track => track.stop());
+}
+isMicOn = false;
+micBtn.innerText = "🎤 Mic Off";
+micBtn.className = "control-btn mic-off";
+}
+renderSeats();
+}
+function sendMessage() {
+if (!navigator.onLine) {
+alert("⚠️ No Internet! Message cannot be sent.");
+return;
+}
+const input = document.getElementById('chat-input');
+if (!input) return;
+const text = input.value.trim();
+if (!text) return;
+const senderName = currentUser ? currentUser.name : "User";
+addChatMessage(${senderName}: ${text});
+input.value = '';
+}
+function sendGift() {
+if (!navigator.onLine) {
+alert("⚠️ No Internet! Cannot send gift.");
+return;
+}
+const senderName = currentUser ? currentUser.name : "User";
+addChatMessage(🎁 ${senderName} sent a Super Rocket Gift to the room! 🚀, "gift");
+}
+function toggleMusic() {
+const senderName = currentUser ? currentUser.name : "User";
+addChatMessage(🎵 Background Party Music toggled by ${senderName}., "system");
+}
+function addChatMessage(msg, type = "") {
+const chatBox = document.getElementById('chat-box');
+if (!chatBox) return;
+const div = document.createElement('div');
+div.className = 'chat-msg ' + type;
+div.innerText = msg;
+chatBox.appendChild(div);
+chatBox.scrollTop = chatBox.scrollHeight;
+}

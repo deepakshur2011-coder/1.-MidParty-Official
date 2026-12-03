@@ -1,11 +1,11 @@
-const CURRENT_APP_VERSION = "1.1";
-const RAW_BASE_URL = "https://githubusercontent.com";
+const CURRENT_APP_VERSION = "1.5";
+const RAW_BASE_URL = "https://jsdelivr.net";
 
 const savedCss = localStorage.getItem('midparty_cached_css');
 const savedJs = localStorage.getItem('midparty_cached_js');
 if (savedCss) {
     const s = document.createElement('style');
-    s.innerHTML = css;
+    s.innerHTML = savedCss;
     document.head.appendChild(s);
 }
 if (savedJs && !window.__mpLoaded) {
@@ -13,9 +13,10 @@ if (savedJs && !window.__mpLoaded) {
     const sc = document.createElement('script');
     sc.textContent = savedJs;
     document.head.appendChild(sc);
-    throw new Error("Loaded");
+    throw new Error("MP_UPDATED");
 }
 
+let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
 let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
 let mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);
 
@@ -24,13 +25,19 @@ window.onload = function() {
     checkForInAppUpdates();
     if (currentUser) enterPartyRoom();
 };
- async function checkRealNet() {
+async function checkRealNet() {
     const c = new AbortController();
     const id = setTimeout(() => c.abort(), 5000);
     try {
-        await fetch("https://google.com" + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: c.signal });
-        clearTimeout(id); return true;
-    } catch (e) { clearTimeout(id); return false; }
+        await fetch("https://google.com" + Date.now(), {
+            mode: 'no-cors', cache: 'no-store', signal: c.signal
+        });
+        clearTimeout(id);
+        return true;
+    } catch (e) {
+        clearTimeout(id);
+        return false;
+    }
 }
 
 function initNetworkMonitor() {
@@ -42,9 +49,12 @@ function initNetworkMonitor() {
             banner.innerText = "⚠️ No Internet Connection! Showing offline screen.";
             banner.className = "network-banner";
             banner.classList.remove('hidden');
-        } else banner.classList.add('hidden');
+        } else {
+            banner.classList.add('hidden');
+        }
     }
-    setInterval(ping, 5000); ping();
+    setInterval(ping, 5000);
+    ping();
 }
 
 async function runWithNet(msg, cb) {
@@ -80,80 +90,19 @@ async function applyInAppUpdate() {
         ]);
         localStorage.setItem('midparty_cached_css', await cssRes.text());
         localStorage.setItem('midparty_cached_js', await jsRes.text());
-        if (window.latestRemoteVersion) localStorage.setItem('midparty_installed_version', window.latestRemoteVersion);
+        if (window.latestRemoteVersion) {
+            localStorage.setItem('midparty_installed_version', window.latestRemoteVersion);
+        }
         alert("✅ Update Completed!");
         location.reload();
-    } catch (err) { alert("⚠️ Update failed! Check internet."); }
-}
-
-function dismissUpdate() { document.getElementById('update-modal').classList.add('hidden'); }
-const CURRENT_APP_VERSION = "1.1";
-const RAW_BASE_URL = "https://githubusercontent.com";
-let usersDB = JSON.parse(localStorage.getItem('midparty_users')) || [];
-let currentUser = JSON.parse(localStorage.getItem('midparty_current_user')) || null;
-let mySeatIndex = -1, isMicOn = false, micStream = null, seatsData = Array(35).fill(null);
-
-window.onload = function() {
-    initNetworkMonitor();
-    checkForInAppUpdates();
-    if (currentUser) enterPartyRoom();
-};
-
-function initNetworkMonitor() {
-    const banner = document.getElementById('network-banner');
-    if (!banner) return;
-    function updateStatus() {
-        if (!navigator.onLine) {
-            banner.innerText = "⚠️ No Internet Connection! Showing offline screen.";
-            banner.className = "network-banner";
-            banner.classList.remove('hidden');
-        } else {
-            banner.classList.add('hidden');
-        }
+    } catch (err) {
+        alert("⚠️ Update failed! Check internet.");
     }
-    window.addEventListener('online', updateStatus);
-    window.addEventListener('offline', updateStatus);
-    updateStatus();
 }
 
-function runWithNet(msg, cb) {
-    const loader = document.getElementById('loading-overlay');
-    const txt = document.getElementById('loading-text');
-    if (!navigator.onLine) { alert("⚠️ No Internet Connection!"); return; }
-    if (loader && txt) { txt.innerText = msg; loader.classList.remove('hidden'); }
-    setTimeout(() => { if (loader) loader.classList.add('hidden'); cb(); }, 400);
-}
-
-async function checkForInAppUpdates() {
-    if (!navigator.onLine) return;
-    const savedVer = localStorage.getItem('midparty_installed_version') || CURRENT_APP_VERSION;
-    try {
-        const res = await fetch(`${RAW_BASE_URL}/version.json?t=${Date.now()}`);
-        const data = await res.json();
-        if (data.version && data.version !== savedVer) {
-            window.latestRemoteVersion = data.version;
-            document.getElementById('update-msg').innerText = data.message || "New update ready!";
-            document.getElementById('update-modal').classList.remove('hidden');
-        }
-    } catch (e) {}
-}
-
-async function applyInAppUpdate() {
+function dismissUpdate() {
     document.getElementById('update-modal').classList.add('hidden');
-    try {
-        const [cssRes, jsRes] = await Promise.all([
-            fetch(`${RAW_BASE_URL}/style.css?t=${Date.now()}`),
-            fetch(`${RAW_BASE_URL}/app.js?t=${Date.now()}`)
-        ]);
-        localStorage.setItem('midparty_cached_css', await cssRes.text());
-        localStorage.setItem('midparty_cached_js', await jsRes.text());
-        if (window.latestRemoteVersion) localStorage.setItem('midparty_installed_version', window.latestRemoteVersion);
-        alert("✅ Update Completed!");
-        location.reload();
-    } catch (err) { alert("⚠️ Update failed!"); }
 }
-
-function dismissUpdate() { document.getElementById('update-modal').classList.add('hidden'); }
 function showForm(id) {
     ['login-options', 'id-form', 'email-form', 'phone-form'].forEach(f => document.getElementById(f).classList.add('hidden'));
     document.getElementById(id).classList.remove('hidden');
@@ -267,10 +216,9 @@ async function toggleMic() {
 function sendMessage() {
     const inp = document.getElementById('chat-input');
     if (!inp || !inp.value.trim()) return;
-    addChat(`${currentUser ? currentUser.name : 'User'}: ${inp.value.trim()}`);
-    inp.value = '';
+    runWithNet("Sending...", () => { addChat(`${currentUser ? currentUser.name : 'User'}: ${inp.value.trim()}`); inp.value = ''; });
 }
-function sendGift() { addChat(`🎁 ${currentUser ? currentUser.name : 'User'} sent a Gift! 🚀`, "gift"); }
+function sendGift() { runWithNet("Sending Gift...", () => addChat(`🎁 ${currentUser ? currentUser.name : 'User'} sent a Gift! 🚀`, "gift")); }
 function toggleMusic() { addChat(`🎵 Music toggled.`, "system"); }
 function addChat(msg, type = "") {
     const box = document.getElementById('chat-box');
